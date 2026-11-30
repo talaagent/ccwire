@@ -97,6 +97,25 @@ pub struct SystemInit {
     pub extra: Extra,
 }
 
+impl System {
+    /// Its `session_id`, if a non-empty string (an [`System::Other`]'s is
+    /// read from its raw JSON).
+    pub fn session_id(&self) -> Option<&str> {
+        match self {
+            Self::Init(e) => e.session_id.as_deref(),
+            Self::CompactBoundary(e) => e.session_id.as_deref(),
+            Self::TaskStarted(e) => e.session_id.as_deref(),
+            Self::TaskProgress(e) => e.session_id.as_deref(),
+            Self::TaskUpdated(e) => e.session_id.as_deref(),
+            Self::TaskNotification(e) => e.session_id.as_deref(),
+            Self::Status(e) => e.session_id.as_deref(),
+            Self::BackgroundTasksChanged(e) => e.session_id.as_deref(),
+            Self::Other { raw, .. } => raw.get("session_id").and_then(Value::as_str),
+        }
+        .filter(|s| !s.is_empty())
+    }
+}
+
 impl SystemInit {
     /// The MCP server `name`'s status (`connected`, `pending`, `failed`,
     /// `needs-auth`, ...).

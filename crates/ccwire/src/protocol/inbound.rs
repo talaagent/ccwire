@@ -196,6 +196,28 @@ impl Inbound {
         }
     }
 
+    /// Its `session_id`, if a non-empty string. Any frame may carry one: a
+    /// control frame's is read from its `extra`, an `Other` or `Malformed`
+    /// one's from its raw JSON.
+    pub fn session_id(&self) -> Option<&str> {
+        match self {
+            Self::User(m) => m.session_id.as_deref(),
+            Self::Assistant(m) => m.session_id.as_deref(),
+            Self::System(m) => m.session_id(),
+            Self::Result(m) => m.session_id.as_deref(),
+            Self::StreamEvent(m) => m.session_id.as_deref(),
+            Self::RateLimitEvent(m) => m.session_id.as_deref(),
+            Self::CommandLifecycle(m) => m.session_id.as_deref(),
+            Self::ControlRequest(c) => str_of(&c.extra, "session_id"),
+            Self::ControlResponse(c) => str_of(&c.extra, "session_id"),
+            Self::ControlCancelRequest(c) => str_of(&c.extra, "session_id"),
+            Self::Other { raw, .. } | Self::Malformed { raw, .. } => {
+                raw.get("session_id").and_then(Value::as_str)
+            }
+        }
+        .filter(|s| !s.is_empty())
+    }
+
     /// Split into a [`Message`] or a [`Control`] frame. `Other` and
     /// `Malformed` (of any `type`) are messages.
     pub fn split(self) -> Frame {
@@ -282,6 +304,23 @@ impl<'de> Deserialize<'de> for Inbound {
 }
 
 impl Message {
+    /// Its `session_id`, if a non-empty string (see [`Inbound::session_id`]).
+    pub fn session_id(&self) -> Option<&str> {
+        match self {
+            Self::User(m) => m.session_id.as_deref(),
+            Self::Assistant(m) => m.session_id.as_deref(),
+            Self::System(m) => m.session_id(),
+            Self::Result(m) => m.session_id.as_deref(),
+            Self::StreamEvent(m) => m.session_id.as_deref(),
+            Self::RateLimitEvent(m) => m.session_id.as_deref(),
+            Self::CommandLifecycle(m) => m.session_id.as_deref(),
+            Self::Other { raw, .. } | Self::Malformed { raw, .. } => {
+                raw.get("session_id").and_then(Value::as_str)
+            }
+        }
+        .filter(|s| !s.is_empty())
+    }
+
     /// Whether this message ends a turn (see [`Inbound::ends_turn`]).
     pub fn ends_turn(&self) -> bool {
         match self {

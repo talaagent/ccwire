@@ -251,3 +251,22 @@ fn corpus_is_of_the_tested_cli_version() {
     }
     assert!(seen > 0, "no init frame carries claude_code_version");
 }
+
+#[test]
+fn corpus_session_ids_read_from_every_frame() {
+    let mut with = 0;
+    for (at, v) in lines() {
+        let i = Inbound::from_value(v.clone()).unwrap();
+        let want = v
+            .get("session_id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty());
+        assert_eq!(i.session_id(), want, "{at}");
+        let m = Message::try_from(i);
+        if let Ok(m) = m {
+            assert_eq!(m.session_id(), want, "{at}");
+        }
+        with += usize::from(want.is_some());
+    }
+    assert!(with > 0, "the corpus has frames with a session_id");
+}
