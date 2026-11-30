@@ -412,3 +412,34 @@ fn the_new_types_parse_typed() {
         })
     );
 }
+
+#[test]
+fn session_id_of_any_frame() {
+    let sid = |v: Value| parse(&v).session_id().map(str::to_owned);
+    for v in [
+        json!({"type": "system", "subtype": "init", "session_id": "s"}),
+        json!({"type": "system", "subtype": "hook_started", "session_id": "s"}),
+        json!({"type": "result", "subtype": "success", "session_id": "s"}),
+        json!({"type": "control_response", "session_id": "s",
+            "response": {"subtype": "success", "request_id": "r"}}),
+        json!({"type": "brand_new", "session_id": "s"}),
+        json!({"type": "result", "num_turns": "x", "session_id": "s"}),
+    ] {
+        assert_eq!(sid(v.clone()).as_deref(), Some("s"), "{v}");
+        if let Ok(m) = Message::try_from(parse(&v)) {
+            assert_eq!(m.session_id(), Some("s"), "{v}");
+        }
+    }
+    assert!(matches!(
+        parse(&json!({"type": "result", "num_turns": "x"})),
+        Inbound::Malformed { .. }
+    ));
+    for v in [
+        json!({"type": "result", "subtype": "success"}),
+        json!({"type": "result", "subtype": "success", "session_id": ""}),
+        json!({"type": "result", "subtype": "success", "session_id": null}),
+        json!({"type": "brand_new", "session_id": 3}),
+    ] {
+        assert_eq!(sid(v.clone()), None, "{v}");
+    }
+}
